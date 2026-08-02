@@ -1,30 +1,183 @@
-// Import the Telegram Bot API library
-const { TelegramBot } = require('node-telegram-bot-api');
-// Import the dotenv library to load environment variables from a .env file
-const dotevn = require('dotenv')
-const axios = require('axios');
+// Import Telegram Bot API
+const { TelegramBot } = require("node-telegram-bot-api");
 
-// Load environment variables from .env file
-dotevn.config(); // Load environment variables from .env file
+// Import dotenv
+const dotenv = require("dotenv");
 
-// Create a new instance of the TelegramBot class with the bot token and enable polling
-const bot = new TelegramBot(process.env.TELEGRAM_TOKEN, { polling: true });
+// Import axios for API requests
+const axios = require("axios");
 
-// Listen for incoming messages and respond with a greeting message
-// bot.on('message', (option) => {
-//     console.log("message received on bot", option);
+// Load environment variables
+dotenv.config();
 
-//     bot.sendMessage(option.chat.id, "Hello i am JokeBot, I can tell you jokes. Type /joke to get a random joke.");
+// Create Telegram Bot
+const bot = new TelegramBot(process.env.TELEGRAM_TOKEN, {
+    polling: true
+});
 
-// })
 
-// Listen for the /joke command and respond with a random joke
-bot.onText(/\/joke/, async (option) => {
-    const response = await axios.get('https://official-joke-api.appspot.com/random_joke');
-    console.log(response.data);
+// ======================================================
+// START COMMAND
+// ======================================================
 
-    const setup = response.data.setup;
-    const punchline = response.data.punchline;
-    // bot.sendMessage(option.chat.id, `${setup} - ${punchline}`);
-    bot.sendMessage(option.chat.id, setup + " - " + punchline);
-}); 
+bot.onText(/\/start/, (msg) => {
+
+    const chatId = msg.chat.id;
+
+    // Get user's first name
+    const firstName = msg.from.first_name || "Human";
+
+    const welcomeMessage = `
+😂 Hey ${firstName}!
+
+Welcome to JokeBot 🤖
+
+My job is simple:
+I tell jokes... you pretend they're funny. 😎
+
+Choose what you want to do 👇
+`;
+
+    bot.sendMessage(chatId, welcomeMessage, {
+
+        reply_markup: {
+
+            keyboard: [
+                ["😂 Tell me a Joke"],
+                ["❓ Help", "👋 Exit"]
+            ],
+
+            resize_keyboard: true
+        }
+
+    });
+
+});
+
+
+// ======================================================
+// JOKE FUNCTION
+// ======================================================
+
+async function sendJoke(chatId) {
+
+    try {
+
+        const response = await axios.get(
+            "https://official-joke-api.appspot.com/random_joke"
+        );
+
+        const setup = response.data.setup;
+        const punchline = response.data.punchline;
+
+        await bot.sendMessage(chatId, `😂 ${setup}`);
+
+        // Small delay before punchline
+        setTimeout(() => {
+
+            bot.sendMessage(
+                chatId,
+                `🥁 ${punchline} 😂`
+            );
+
+        }, 1500);
+
+    } catch (error) {
+
+        console.log("Error fetching joke:", error.message);
+
+        bot.sendMessage(
+            chatId,
+            "😵 My joke machine broke! Try again later."
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// /joke COMMAND
+// ======================================================
+
+bot.onText(/\/joke/, (msg) => {
+
+    sendJoke(msg.chat.id);
+
+});
+
+
+// ======================================================
+// BUTTON HANDLING
+// ======================================================
+
+bot.on("message", (msg) => {
+
+    const chatId = msg.chat.id;
+    const text = msg.text;
+
+
+    // Joke Button
+    if (text === "😂 Tell me a Joke") {
+        sendJoke(chatId);
+    }
+
+
+    // Help Button
+    else if (text === "❓ Help") {
+
+        bot.sendMessage(
+            chatId,
+            `🤖 JokeBot Help
+
+/start - Start the bot
+/joke - Get a random joke
+/help - Show help
+
+Or simply use the buttons below. 😄`
+        );
+
+    }
+
+
+    // Exit Button
+    else if (text === "👋 Exit") {
+
+        bot.sendMessage(
+            chatId,
+            "👋 Bye! Come back when you need another terrible joke. 😂",
+            {
+                reply_markup: {
+                    remove_keyboard: true
+                }
+            }
+        );
+
+    }
+
+});
+
+
+// ======================================================
+// /help COMMAND
+// ======================================================
+
+bot.onText(/\/help/, (msg) => {
+
+    bot.sendMessage(
+        msg.chat.id,
+        `❓ JokeBot Help
+
+😂 /joke
+Get a random joke.
+
+🏠 /start
+Open the main menu.
+
+❓ /help
+Show available commands.
+
+Have fun! 😄`
+    );
+
+});
